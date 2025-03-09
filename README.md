@@ -4,6 +4,11 @@ This server is a server that installs other MCP servers for you. Install it, and
 
 ![image](https://github.com/user-attachments/assets/d082e614-b4bc-485c-a7c5-f80680348793)
 
+**Now with Linux support:**  
+
+![image](https://github.com/user-attachments/assets/1012fb21-8704-4a92-bb06-916cacdcb1e0)
+
+
 ### How to install:
 
 Put this into your `claude_desktop_config.json`:
