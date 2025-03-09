@@ -14,7 +14,7 @@ import { spawnPromise } from "spawn-rx";
 const server = new Server(
   {
     name: "mcp-installer",
-    version: "0.5.0",
+    version: "0.6.0",
   },
   {
     capabilities: {
@@ -122,10 +122,16 @@ function installToClaudeDesktop(
           "Claude",
           "claude_desktop_config.json"
         )
-      : path.join(
+      : process.platform === "darwin"
+      ? path.join(
           os.homedir(),
           "Library",
           "Application Support",
+          "Claude",
+          "claude_desktop_config.json"
+        )
+      : path.join(
+          process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
           "Claude",
           "claude_desktop_config.json"
         );

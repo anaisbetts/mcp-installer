@@ -4,9 +4,18 @@ This server is a server that installs other MCP servers for you. Install it, and
 
 ![image](https://github.com/user-attachments/assets/d082e614-b4bc-485c-a7c5-f80680348793)
 
+**Now with Linux support:**  
+
+![image](https://github.com/user-attachments/assets/1012fb21-8704-4a92-bb06-916cacdcb1e0)
+
+
 ### How to install:
 
-Put this into your `claude_desktop_config.json` (either at `~/Library/Application Support/Claude` on macOS or `C:\Users\NAME\AppData\Roaming\Claude` on Windows):
+Put this into your `claude_desktop_config.json`:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `C:\Users\NAME\AppData\Roaming\Claude\claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json` (or `$XDG_CONFIG_HOME/Claude/claude_desktop_config.json` if set)
 
 ```json
   "mcpServers": {
