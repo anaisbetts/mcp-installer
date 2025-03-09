@@ -6,7 +6,11 @@ This server is a server that installs other MCP servers for you. Install it, and
 
 ### How to install:
 
-Put this into your `claude_desktop_config.json` (either at `~/Library/Application Support/Claude` on macOS or `C:\Users\NAME\AppData\Roaming\Claude` on Windows):
+Put this into your `claude_desktop_config.json`:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `C:\Users\NAME\AppData\Roaming\Claude\claude_desktop_config.json`
+- Linux: `~/.config/Claude/claude_desktop_config.json` (or `$XDG_CONFIG_HOME/Claude/claude_desktop_config.json` if set)
 
 ```json
   "mcpServers": {
