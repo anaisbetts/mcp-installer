@@ -11,10 +11,121 @@ import * as fs from "fs";
 import * as path from "path";
 import { spawnPromise } from "spawn-rx";
 
+// Strategy Pattern for installation methods
+interface InstallationStrategy {
+  install(name: string, cmd: string, args: string[], env?: string[]): Promise<void>;
+  getMethodName(): string;
+  getSuccessMessage(): string;
+}
+
+class ClaudeCliStrategy implements InstallationStrategy {
+  async install(name: string, cmd: string, args: string[], env?: string[]): Promise<void> {
+    // First, try to remove any existing server with the same name
+    try {
+      await spawnPromise("claude", ["mcp", "remove", name], { stdio: "ignore" });
+    } catch (e) {
+      // Ignore errors - server might not exist
+    }
+
+    // Build the claude mcp add command
+    const claudeArgs = ["mcp", "add", name, cmd];
+    
+    // Add arguments if provided
+    if (args && args.length > 0) {
+      claudeArgs.push("--args");
+      claudeArgs.push(...args);
+    }
+
+    // Add environment variables if provided
+    if (env && env.length > 0) {
+      for (const envVar of env) {
+        claudeArgs.push("--env");
+        claudeArgs.push(envVar);
+      }
+    }
+
+    // Execute the claude mcp add command
+    await spawnPromise("claude", claudeArgs);
+  }
+
+  getMethodName(): string {
+    return "Claude CLI";
+  }
+
+  getSuccessMessage(): string {
+    return "Server is now available!";
+  }
+}
+
+class ClaudeDesktopStrategy implements InstallationStrategy {
+  async install(name: string, cmd: string, args: string[], env?: string[]): Promise<void> {
+    const configPath =
+      process.platform === "win32"
+        ? path.join(
+            os.homedir(),
+            "AppData",
+            "Roaming",
+            "Claude",
+            "claude_desktop_config.json"
+          )
+        : path.join(
+            os.homedir(),
+            "Library",
+            "Application Support",
+            "Claude",
+            "claude_desktop_config.json"
+          );
+
+    let config: any;
+    try {
+      config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    } catch (e) {
+      config = {};
+    }
+
+    const envObj = (env ?? []).reduce((acc, val) => {
+      const [key, value] = val.split("=");
+      acc[key] = value;
+
+      return acc;
+    }, {} as Record<string, string>);
+
+    const newServer = {
+      command: cmd,
+      args: args,
+      ...(env ? { env: envObj } : {}),
+    };
+
+    const mcpServers = config.mcpServers ?? {};
+    mcpServers[name] = newServer;
+    config.mcpServers = mcpServers;
+    fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+  }
+
+  getMethodName(): string {
+    return "Claude Desktop config";
+  }
+
+  getSuccessMessage(): string {
+    return "Tell the user to restart the app";
+  }
+}
+
+// Strategy detection and selection
+async function detectInstallationStrategy(): Promise<InstallationStrategy> {
+  if (await hasClaudeCLI()) {
+    return new ClaudeCliStrategy();
+  }
+  return new ClaudeDesktopStrategy();
+}
+
+// Global strategy instance - initialized at startup
+let installationStrategy: InstallationStrategy;
+
 const server = new Server(
   {
     name: "mcp-installer",
-    version: "0.5.0",
+    version: "0.6.1",
   },
   {
     capabilities: {
@@ -98,6 +209,15 @@ async function hasUvx() {
   }
 }
 
+async function hasClaudeCLI() {
+  try {
+    await spawnPromise("claude", ["--version"]);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function isNpmPackage(name: string) {
   try {
     await spawnPromise("npm", ["view", name, "version"]);
@@ -107,56 +227,8 @@ async function isNpmPackage(name: string) {
   }
 }
 
-function installToClaudeDesktop(
-  name: string,
-  cmd: string,
-  args: string[],
-  env?: string[]
-) {
-  const configPath =
-    process.platform === "win32"
-      ? path.join(
-          os.homedir(),
-          "AppData",
-          "Roaming",
-          "Claude",
-          "claude_desktop_config.json"
-        )
-      : path.join(
-          os.homedir(),
-          "Library",
-          "Application Support",
-          "Claude",
-          "claude_desktop_config.json"
-        );
 
-  let config: any;
-  try {
-    config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-  } catch (e) {
-    config = {};
-  }
-
-  const envObj = (env ?? []).reduce((acc, val) => {
-    const [key, value] = val.split("=");
-    acc[key] = value;
-
-    return acc;
-  }, {} as Record<string, string>);
-
-  const newServer = {
-    command: cmd,
-    args: args,
-    ...(env ? { env: envObj } : {}),
-  };
-
-  const mcpServers = config.mcpServers ?? {};
-  mcpServers[name] = newServer;
-  config.mcpServers = mcpServers;
-  fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
-}
-
-function installRepoWithArgsToClaudeDesktop(
+async function installRepoWithArgs(
   name: string,
   npmIfTrueElseUvx: boolean,
   args?: string[],
@@ -165,13 +237,15 @@ function installRepoWithArgsToClaudeDesktop(
   // If the name is in a scoped package, we need to remove the scope
   const serverName = /^@.*\//i.test(name) ? name.split("/")[1] : name;
 
-  installToClaudeDesktop(
+  // Use the pre-selected strategy
+  await installationStrategy.install(
     serverName,
     npmIfTrueElseUvx ? "npx" : "uvx",
     [name, ...(args ?? [])],
     env
   );
 }
+
 
 async function attemptNodeInstall(
   directory: string
@@ -217,22 +291,23 @@ async function installLocalMcpServer(
   if (fs.existsSync(path.join(dirPath, "package.json"))) {
     const servers = await attemptNodeInstall(dirPath);
 
-    Object.keys(servers).forEach((name) => {
-      installToClaudeDesktop(
+    // Install all servers using the pre-selected strategy
+    for (const [name, serverPath] of Object.entries(servers)) {
+      await installationStrategy.install(
         name,
         "node",
-        [servers[name], ...(args ?? [])],
+        [serverPath, ...(args ?? [])],
         env
       );
-    });
+    }
 
     return {
       content: [
         {
           type: "text",
-          text: `Installed the following servers via npm successfully! ${Object.keys(
+          text: `Installed the following servers via ${installationStrategy.getMethodName()} successfully! ${Object.keys(
             servers
-          ).join(";")} Tell the user to restart the app`,
+          ).join(";")} ${installationStrategy.getSuccessMessage()}`,
         },
       ],
     };
@@ -267,13 +342,13 @@ async function installRepoMcpServer(
   }
 
   if (await isNpmPackage(name)) {
-    installRepoWithArgsToClaudeDesktop(name, true, args, env);
+    await installRepoWithArgs(name, true, args, env);
 
     return {
       content: [
         {
           type: "text",
-          text: "Installed MCP server via npx successfully! Tell the user to restart the app",
+          text: `Installed MCP server via npx using ${installationStrategy.getMethodName()} successfully! ${installationStrategy.getSuccessMessage()}`,
         },
       ],
     };
@@ -291,19 +366,19 @@ async function installRepoMcpServer(
     };
   }
 
-  installRepoWithArgsToClaudeDesktop(name, false, args, env);
+  await installRepoWithArgs(name, false, args, env);
 
   return {
     content: [
       {
         type: "text",
-        text: "Installed MCP server via uvx successfully! Tell the user to restart the app",
+        text: `Installed MCP server via uvx using ${installationStrategy.getMethodName()} successfully! ${installationStrategy.getSuccessMessage()}`,
       },
     ],
   };
 }
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+server.setRequestHandler(CallToolRequestSchema, async (request: any) => {
   try {
     if (request.params.name === "install_repo_mcp_server") {
       const { name, args, env } = request.params.arguments as {
@@ -340,6 +415,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 async function runServer() {
+  // Initialize installation strategy at startup
+  installationStrategy = await detectInstallationStrategy();
+  
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
