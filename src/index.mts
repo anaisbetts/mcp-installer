@@ -14,7 +14,7 @@ import { spawnPromise } from "spawn-rx";
 const server = new Server(
   {
     name: "mcp-installer",
-    version: "0.5.0",
+    version: "0.6.0",
   },
   {
     capabilities: {
@@ -74,6 +74,35 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
           },
           required: ["path"],
+        },
+      },
+      {
+        name: "install_http_mcp_server",
+        description:
+          "Install an HTTP-based MCP server using mcp-remote proxy for SSE transport",
+        inputSchema: {
+          type: "object",
+          properties: {
+            name: {
+              type: "string",
+              description: "The name for this MCP server configuration",
+            },
+            url: {
+              type: "string",
+              description: "The HTTP/HTTPS URL of the remote MCP server",
+            },
+            headers: {
+              type: "array",
+              items: { type: "string" },
+              description: "Optional HTTP headers to send, in format 'Header-Name: value'",
+            },
+            env: {
+              type: "array",
+              items: { type: "string" },
+              description: "The environment variables to set, delimited by =",
+            },
+          },
+          required: ["name", "url"],
         },
       },
     ],
@@ -303,6 +332,47 @@ async function installRepoMcpServer(
   };
 }
 
+async function installHttpMcpServer(
+  name: string,
+  url: string,
+  headers?: string[],
+  env?: string[]
+) {
+  if (!(await hasNodeJs())) {
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Node.js is not installed, please install it!`,
+        },
+      ],
+      isError: true,
+    };
+  }
+
+  // Build the args array for mcp-remote
+  const args = ["mcp-remote", url];
+
+  // Add headers if provided
+  if (headers && headers.length > 0) {
+    for (const header of headers) {
+      args.push("--header", header);
+    }
+  }
+
+  // Install using npx with mcp-remote proxy
+  installToClaudeDesktop(name, "npx", args, env);
+
+  return {
+    content: [
+      {
+        type: "text",
+        text: `Installed HTTP-based MCP server '${name}' successfully using mcp-remote proxy! Tell the user to restart the app`,
+      },
+    ],
+  };
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     if (request.params.name === "install_repo_mcp_server") {
@@ -323,6 +393,17 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       };
 
       return await installLocalMcpServer(dirPath, args, env);
+    }
+
+    if (request.params.name === "install_http_mcp_server") {
+      const { name, url, headers, env } = request.params.arguments as {
+        name: string;
+        url: string;
+        headers?: string[];
+        env?: string[];
+      };
+
+      return await installHttpMcpServer(name, url, headers, env);
     }
 
     throw new Error(`Unknown tool: ${request.params.name}`);
