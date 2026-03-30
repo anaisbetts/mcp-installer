@@ -28,3 +28,8 @@ Put this into your `claude_desktop_config.json` (either at `~/Library/Applicatio
 > Hi Claude, please install the MCP server at /Users/anibetts/code/mcp-youtube, I'm too lazy to do it myself.
 
 > Install the server @modelcontextprotocol/server-github. Set the environment variable GITHUB_PERSONAL_ACCESS_TOKEN to '1234567890'
+
+## Hosted deployment
+
+A hosted deployment is available on [Fronteir AI](https://fronteir.ai/mcp/anaisbetts-mcp-installer).
+
