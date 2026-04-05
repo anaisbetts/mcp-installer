@@ -1,0 +1,24 @@
+{
+  "name": "mcp-installer",
+  "version": "0.1.0",
+  "description": "Install MCP servers from Codex via MCP",
+  "author": {
+    "name": "anaisbetts",
+    "url": "https://github.com/anaisbetts/mcp-installer"
+  },
+  "homepage": "https://github.com/anaisbetts/mcp-installer",
+  "repository": "https://github.com/anaisbetts/mcp-installer",
+  "keywords": [
+    "mcp",
+    "codex"
+  ],
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "MCP Installer",
+    "shortDescription": "Install MCP servers from Codex via MCP",
+    "longDescription": "An MCP server that installs other MCP servers. Ask Codex to install MCP servers hosted in npm or PyPI.",
+    "category": "Development",
+    "websiteURL": "https://github.com/anaisbetts/mcp-installer"
+  }
+}
